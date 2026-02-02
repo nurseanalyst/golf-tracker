@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1a472a">
+    <title>Golf Scorecard</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.svg">
+    <link rel="icon" type="image/svg+xml" href="icon-192.svg">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --green-dark: #1a472a;
+            --green-medium: #2d5a3d;
+            --green-light: #4a7c59;
+            --gold: #c9a227;
+            --white: #ffffff;
+            --gray-light: #f5f5f5;
+            --gray: #e0e0e0;
+            --gray-dark: #666;
+            --red: #d32f2f;
+            --blue: #1976d2;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--gray-light);
+            min-height: 100vh;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--green-dark), var(--green-medium));
+            color: var(--white);
+            padding: 16px 20px;
+            padding-top: calc(16px + env(safe-area-inset-top));
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        header h1 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .header-subtitle {
+            font-size: 13px;
+            opacity: 0.85;
+            margin-top: 2px;
+        }
+
+        .screen {
+            display: none;
+            padding: 20px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        .card {
+            background: var(--white);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .card h2 {
+            font-size: 16px;
+            color: var(--green-dark);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--gray-dark);
+            margin-bottom: 6px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--gray);
+            border-radius: 8px;
+            font-size: 16px;
+            margin-bottom: 16px;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--green-light);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--green-dark), var(--green-medium));
+            color: var(--white);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(26,71,42,0.3);
+        }
+
+        .btn-secondary {
+            background: var(--gray-light);
+            color: var(--green-dark);
+            border: 2px solid var(--gray);
+        }
+
+        .btn-gold {
+            background: linear-gradient(135deg, var(--gold), #d4a f17);
+            color: var(--green-dark);
+        }
+
+        /* Scorecard styles */
+        .score-summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .score-box {
+            background: var(--gray-light);
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .score-box-label {
+            font-size: 11px;
+            color: var(--gray-dark);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .score-box-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--green-dark);
+            margin-top: 4px;
+        }
+
+        .score-box-value.over {
+            color: var(--red);
+        }
+
+        .score-box-value.under {
+            color: var(--blue);
+        }
+
+        .hole-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .hole-nav button {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: 2px solid var(--green-dark);
+            background: var(--white);
+            color: var(--green-dark);
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .hole-nav button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .hole-nav button:not(:disabled):hover {
+            background: var(--green-dark);
+            color: var(--white);
+        }
+
+        .hole-indicator {
+            text-align: center;
+        }
+
+        .hole-number {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--green-dark);
+        }
+
+        .hole-par {
+            font-size: 14px;
+            color: var(--gray-dark);
+        }
+
+        .hole-dots {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+            max-width: 200px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .hole-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--gray);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .hole-dot.current {
+            background: var(--green-dark);
+            transform: scale(1.3);
+        }
+
+        .hole-dot.completed {
+            background: var(--green-light);
+        }
+
+        .score-input-section {
+            margin-bottom: 20px;
+        }
+
+        .score-input-section h3 {
+            font-size: 14px;
+            color: var(--gray-dark);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .score-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .score-btn {
+            flex: 1;
+            min-width: 50px;
+            padding: 16px 8px;
+            border: 2px solid var(--gray);
+            border-radius: 8px;
+            background: var(--white);
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .score-btn.selected {
+            border-color: var(--green-dark);
+            background: var(--green-dark);
+            color: var(--white);
+        }
+
+        .score-btn:hover:not(.selected) {
+            border-color: var(--green-light);
+        }
+
+        .toggle-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .toggle-btn {
+            flex: 1;
+            padding: 14px;
+            border: 2px solid var(--gray);
+            border-radius: 8px;
+            background: var(--white);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .toggle-btn.active {
+            border-color: var(--green-dark);
+            background: rgba(26,71,42,0.1);
+            color: var(--green-dark);
+        }
+
+        .toggle-btn.na {
+            opacity: 0.5;
+        }
+
+        /* Par selector */
+        .hole-par {
+            cursor: pointer;
+        }
+
+        .edit-hint {
+            font-size: 10px;
+            opacity: 0.6;
+        }
+
+        .par-selector {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .par-selector.show {
+            display: flex;
+        }
+
+        .par-selector-content {
+            background: var(--white);
+            border-radius: 12px;
+            padding: 20px;
+            width: 280px;
+            text-align: center;
+        }
+
+        .par-selector-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--green-dark);
+            margin-bottom: 16px;
+        }
+
+        .par-options {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        .par-option {
+            width: 60px;
+            height: 60px;
+            border: 2px solid var(--gray);
+            border-radius: 8px;
+            background: var(--white);
+            font-size: 24px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .par-option.selected {
+            border-color: var(--green-dark);
+            background: var(--green-dark);
+            color: var(--white);
+        }
+
+        /* Scorecard table */
+        .scorecard-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-top: 16px;
+        }
+
+        .scorecard-table th,
+        .scorecard-table td {
+            padding: 8px 4px;
+            text-align: center;
+            border-bottom: 1px solid var(--gray);
+        }
+
+        .scorecard-table th {
+            background: var(--green-dark);
+            color: var(--white);
+            font-weight: 500;
+        }
+
+        .scorecard-table tr:nth-child(even) {
+            background: var(--gray-light);
+        }
+
+        .scorecard-table .hole-col {
+            font-weight: 600;
+        }
+
+        /* Export screen */
+        .export-preview {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 16px;
+            border-radius: 8px;
+            font-family: 'SF Mono', Monaco, monospace;
+            font-size: 11px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .export-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .export-actions .btn {
+            flex: 1;
+        }
+
+        /* Round type selector */
+        .round-type-options {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .round-type-btn {
+            flex: 1;
+            padding: 12px 8px;
+            border: 2px solid var(--gray);
+            border-radius: 8px;
+            background: var(--white);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .round-type-btn.selected {
+            border-color: var(--green-dark);
+            background: rgba(26,71,42,0.1);
+            color: var(--green-dark);
+        }
+
+        /* Stats display */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .stat-item {
+            background: var(--gray-light);
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--gray-dark);
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--green-dark);
+            margin-top: 4px;
+        }
+
+        /* Quick actions */
+        .quick-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .quick-actions .btn {
+            flex: 1;
+            padding: 10px;
+            font-size: 14px;
+        }
+
+        /* Saved rounds list */
+        .saved-round {
+            background: var(--white);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .saved-round:hover {
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .saved-round-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+        }
+
+        .saved-round-course {
+            font-weight: 600;
+            color: var(--green-dark);
+        }
+
+        .saved-round-date {
+            font-size: 12px;
+            color: var(--gray-dark);
+        }
+
+        .saved-round-score {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--green-dark);
+        }
+
+        .saved-round-delete {
+            background: none;
+            border: none;
+            color: var(--red);
+            font-size: 14px;
+            cursor: pointer;
+            padding: 4px 8px;
+            margin-top: 8px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--gray-dark);
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        /* Course management */
+        .course-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: var(--gray-light);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        .course-item-info {
+            flex: 1;
+        }
+
+        .course-item-name {
+            font-weight: 600;
+            color: var(--green-dark);
+        }
+
+        .course-item-details {
+            font-size: 12px;
+            color: var(--gray-dark);
+        }
+
+        .course-item-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .course-item-actions button {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .btn-edit {
+            background: var(--gray);
+            color: var(--gray-dark);
+        }
+
+        .btn-delete {
+            background: rgba(211,47,47,0.1);
+            color: var(--red);
+        }
+
+        /* Install prompt */
+        .install-prompt {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: var(--white);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            display: none;
+            z-index: 1000;
+        }
+
+        .install-prompt.show {
+            display: block;
+        }
+
+        .install-prompt-text {
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .install-prompt-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        .install-prompt-buttons .btn {
+            flex: 1;
+            padding: 10px;
+            font-size: 14px;
+        }
+
+        /* Tab navigation */
+        .tab-nav {
+            display: flex;
+            background: var(--white);
+            border-radius: 8px;
+            padding: 4px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--gray-dark);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            background: var(--green-dark);
+            color: var(--white);
+        }
+
+        /* Round status badges */
+        .round-status {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-left: 8px;
+        }
+
+        .round-status.completed {
+            background: rgba(74,124,89,0.2);
+            color: var(--green-dark);
+        }
+
+        .round-status.in-progress {
+            background: rgba(201,162,39,0.2);
+            color: #9a7b1c;
+        }
+
+        .in-progress-stats {
+            display: flex;
+            gap: 16px;
+            margin-top: 8px;
+        }
+
+        .in-progress-stat {
+            text-align: center;
+        }
+
+        .in-progress-stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--green-dark);
+        }
+
+        .in-progress-stat-label {
+            font-size: 11px;
+            color: var(--gray-dark);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1 id="header-title">Golf Scorecard</h1>
+        <div class="header-subtitle" id="header-subtitle">Track your round</div>
+    </header>
+
+    <!-- Home Screen -->
+    <div id="screen-home" class="screen active">
+        <!-- In Progress Round Card (hidden by default) -->
+        <div class="card" id="in-progress-card" style="display: none; border: 2px solid var(--gold); background: linear-gradient(135deg, rgba(201,162,39,0.1), rgba(201,162,39,0.05));">
+            <h2 style="color: var(--gold);">Round In Progress</h2>
+            <div id="in-progress-info"></div>
+            <div class="quick-actions" style="margin-top: 12px;">
+                <button class="btn btn-secondary" onclick="cancelRound()">Cancel</button>
+                <button class="btn btn-gold" onclick="resumeRound()">Continue Round</button>
+            </div>
+        </div>
+
+        <div class="card" id="new-round-card">
+            <h2>Start New Round</h2>
+            <button class="btn btn-primary" onclick="showScreen('setup')">
+                New Round
+            </button>
+        </div>
+
+        <div class="card">
+            <h2>Saved Rounds</h2>
+            <div id="saved-rounds-list">
+                <div class="empty-state">
+                    <div class="empty-state-icon">&#9971;</div>
+                    <p>No saved rounds yet.<br>Start a new round to begin tracking!</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Manage Courses</h2>
+            <button class="btn btn-secondary" onclick="showScreen('courses')">
+                View Courses
+            </button>
+        </div>
+    </div>
+
+    <!-- Setup Screen -->
+    <div id="screen-setup" class="screen">
+        <div class="card">
+            <h2>Round Setup</h2>
+
+            <label for="course-select">Course</label>
+            <select id="course-select" onchange="onCourseSelect()">
+                <option value="">Select a course...</option>
+            </select>
+
+            <label>Round Type</label>
+            <div class="round-type-options">
+                <button class="round-type-btn selected" data-type="full-18" onclick="selectRoundType('full-18')">Full 18</button>
+                <button class="round-type-btn" data-type="nine-holes" onclick="selectRoundType('nine-holes')">9 Holes</button>
+                <button class="round-type-btn" data-type="executive" onclick="selectRoundType('executive')">Executive</button>
+            </div>
+
+            <label for="tees-input">Tees</label>
+            <input type="text" id="tees-input" placeholder="White, Blue, Black, etc.">
+
+            <label for="weather-input">Weather</label>
+            <input type="text" id="weather-input" placeholder="Clear, Cloudy, Windy, etc.">
+
+            <div class="quick-actions">
+                <button class="btn btn-secondary" onclick="showScreen('home')">Cancel</button>
+                <button class="btn btn-primary" onclick="startRound()">Start Round</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scorecard Screen -->
+    <div id="screen-scorecard" class="screen">
+        <div class="score-summary">
+            <div class="score-box">
+                <div class="score-box-label">Score</div>
+                <div class="score-box-value" id="total-score">0</div>
+            </div>
+            <div class="score-box">
+                <div class="score-box-label">vs Par</div>
+                <div class="score-box-value" id="vs-par">E</div>
+            </div>
+            <div class="score-box">
+                <div class="score-box-label">Thru</div>
+                <div class="score-box-value" id="holes-played">0</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="hole-nav">
+                <button onclick="prevHole()" id="prev-hole-btn">&larr;</button>
+                <div class="hole-indicator">
+                    <div class="hole-number">Hole <span id="current-hole">1</span></div>
+                    <div class="hole-par" onclick="showParSelector()">Par <span id="current-par">4</span> <span class="edit-hint">(tap to edit)</span></div>
+                    <div class="hole-dots" id="hole-dots"></div>
+                </div>
+                <button onclick="nextHole()" id="next-hole-btn">&rarr;</button>
+            </div>
+
+            <div class="score-input-section">
+                <h3>Strokes</h3>
+                <div class="score-buttons" id="stroke-buttons"></div>
+            </div>
+
+            <div class="score-input-section">
+                <h3>Putts</h3>
+                <div class="score-buttons" id="putt-buttons"></div>
+            </div>
+
+            <div class="score-input-section">
+                <h3>Fairway</h3>
+                <div class="toggle-row">
+                    <button class="toggle-btn" data-value="hit" onclick="setFairway('hit')">Hit</button>
+                    <button class="toggle-btn" data-value="left" onclick="setFairway('left')">Left</button>
+                    <button class="toggle-btn" data-value="right" onclick="setFairway('right')">Right</button>
+                    <button class="toggle-btn na" data-value="na" onclick="setFairway('na')">N/A</button>
+                </div>
+            </div>
+
+            <div class="score-input-section">
+                <h3>Green in Regulation</h3>
+                <div class="toggle-row">
+                    <button class="toggle-btn" data-value="yes" onclick="setGIR('yes')">Yes</button>
+                    <button class="toggle-btn" data-value="no" onclick="setGIR('no')">No</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="quick-actions">
+            <button class="btn btn-secondary" onclick="showScorecardSummary()">View Card</button>
+            <button class="btn btn-primary" onclick="finishRound()">Finish Round</button>
+        </div>
+        <div style="margin-top: 12px;">
+            <button class="btn btn-secondary" style="background: rgba(211,47,47,0.1); color: var(--red); border-color: var(--red);" onclick="cancelRound()">Cancel Round</button>
+        </div>
+    </div>
+
+    <!-- Summary Screen -->
+    <div id="screen-summary" class="screen">
+        <div class="card">
+            <h2>Scorecard</h2>
+            <div style="overflow-x: auto;">
+                <table class="scorecard-table" id="scorecard-table">
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Round Stats</h2>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-label">Total Score</div>
+                    <div class="stat-value" id="stat-score">-</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">vs Par</div>
+                    <div class="stat-value" id="stat-vs-par">-</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Total Putts</div>
+                    <div class="stat-value" id="stat-putts">-</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Fairways</div>
+                    <div class="stat-value" id="stat-fairways">-</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">GIR</div>
+                    <div class="stat-value" id="stat-gir">-</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Holes Played</div>
+                    <div class="stat-value" id="stat-holes">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="quick-actions">
+            <button class="btn btn-secondary" onclick="showScreen('scorecard')">Back to Card</button>
+        </div>
+    </div>
+
+    <!-- Finish Round Screen -->
+    <div id="screen-finish" class="screen">
+        <div class="card">
+            <h2>Round Complete!</h2>
+
+            <div class="stats-grid" style="margin-bottom: 20px;">
+                <div class="stat-item">
+                    <div class="stat-label">Final Score</div>
+                    <div class="stat-value" id="final-score">-</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">vs Par</div>
+                    <div class="stat-value" id="final-vs-par">-</div>
+                </div>
+            </div>
+
+            <label for="round-notes">Round Notes</label>
+            <textarea id="round-notes" placeholder="How did you play? Any notes for improvement?"></textarea>
+        </div>
+
+        <div class="card">
+            <h2>Export to Obsidian</h2>
+            <div class="export-preview" id="export-preview"></div>
+            <div class="export-actions">
+                <button class="btn btn-secondary" onclick="copyToClipboard()">Copy</button>
+                <button class="btn btn-gold" onclick="downloadMarkdown()">Download .md</button>
+            </div>
+        </div>
+
+        <div class="quick-actions">
+            <button class="btn btn-secondary" onclick="showScreen('home')">Done</button>
+            <button class="btn btn-primary" onclick="showScreen('summary')">View Scorecard</button>
+        </div>
+    </div>
+
+    <!-- Courses Screen -->
+    <div id="screen-courses" class="screen">
+        <div class="card">
+            <h2>Your Courses</h2>
+            <div id="courses-list"></div>
+            <button class="btn btn-primary" style="margin-top: 16px;" onclick="showScreen('add-course')">
+                Add New Course
+            </button>
+        </div>
+
+        <div class="quick-actions">
+            <button class="btn btn-secondary" onclick="showScreen('home')">Back</button>
+        </div>
+    </div>
+
+    <!-- Add Course Screen -->
+    <div id="screen-add-course" class="screen">
+        <div class="card">
+            <h2 id="course-form-title">Add New Course</h2>
+
+            <input type="hidden" id="edit-course-id">
+
+            <label for="course-name">Course Name</label>
+            <input type="text" id="course-name" placeholder="e.g., Pebble Beach Golf Links">
+
+            <label for="course-location">Location</label>
+            <input type="text" id="course-location" placeholder="e.g., Pebble Beach, CA">
+
+            <label for="course-par">Par</label>
+            <input type="number" id="course-par" placeholder="72" min="27" max="80">
+
+            <label for="course-rating">Course Rating</label>
+            <input type="number" id="course-rating" placeholder="72.0" step="0.1">
+
+            <label for="course-slope">Slope</label>
+            <input type="number" id="course-slope" placeholder="130" min="55" max="155">
+
+            <div class="quick-actions">
+                <button class="btn btn-secondary" onclick="showScreen('courses')">Cancel</button>
+                <button class="btn btn-primary" onclick="saveCourse()">Save Course</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Par Selector Modal -->
+    <div class="par-selector" id="par-selector">
+        <div class="par-selector-content">
+            <div class="par-selector-title">Set Par for Hole <span id="par-selector-hole">1</span></div>
+            <div class="par-options">
+                <button class="par-option" onclick="setPar(3)">3</button>
+                <button class="par-option" onclick="setPar(4)">4</button>
+                <button class="par-option" onclick="setPar(5)">5</button>
+            </div>
+            <button class="btn btn-secondary" onclick="hideParSelector()">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Install Prompt -->
+    <div class="install-prompt" id="install-prompt">
+        <div class="install-prompt-text">
+            <strong>Install Golf Scorecard</strong><br>
+            Add to your home screen for quick access while playing!
+        </div>
+        <div class="install-prompt-buttons">
+            <button class="btn btn-secondary" onclick="dismissInstall()">Not Now</button>
+            <button class="btn btn-primary" onclick="installApp()">Install</button>
+        </div>
+    </div>
+
+    <script>
+        // App State
+        let state = {
+            courses: [],
+            currentRound: null,
+            savedRounds: [],
+            currentHole: 1
+        };
+
+        // Default hole pars for different round types
+        const defaultPars = {
+            'full-18': [4, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5],
+            'nine-holes': [4, 3, 4, 4, 5, 3, 4, 4, 5],
+            'executive': [3, 3, 3, 4, 3, 3, 3, 4, 3, 3, 3, 3, 4, 3, 3, 3, 4, 3]
+        };
+
+        // Initialize app
+        function init() {
+            loadState();
+            renderCourseSelect();
+            renderSavedRounds();
+            renderCoursesList();
+            renderInProgressCard();
+            setupInstallPrompt();
+        }
+
+        // Render in-progress round card on home screen
+        function renderInProgressCard() {
+            const card = document.getElementById('in-progress-card');
+            const newRoundCard = document.getElementById('new-round-card');
+            const infoDiv = document.getElementById('in-progress-info');
+
+            if (state.currentRound) {
+                const round = state.currentRound;
+                const completed = round.holes.filter(h => h.strokes !== null);
+                const totalScore = completed.reduce((sum, h) => sum + h.strokes, 0);
+                const parForCompleted = completed.reduce((sum, h) => sum + h.par, 0);
+                const vsPar = totalScore - parForCompleted;
+
+                let vsParText = 'E';
+                if (completed.length > 0) {
+                    if (vsPar > 0) vsParText = '+' + vsPar;
+                    else if (vsPar < 0) vsParText = vsPar;
+                }
+
+                infoDiv.innerHTML = `
+                    <div style="font-weight: 600; color: var(--green-dark);">${round.courseName}</div>
+                    <div style="font-size: 12px; color: var(--gray-dark);">${round.date} | ${round.tees}</div>
+                    <div class="in-progress-stats">
+                        <div class="in-progress-stat">
+                            <div class="in-progress-stat-value">${totalScore || '-'}</div>
+                            <div class="in-progress-stat-label">Score</div>
+                        </div>
+                        <div class="in-progress-stat">
+                            <div class="in-progress-stat-value">${vsParText}</div>
+                            <div class="in-progress-stat-label">vs Par</div>
+                        </div>
+                        <div class="in-progress-stat">
+                            <div class="in-progress-stat-value">${completed.length}/${round.numHoles}</div>
+                            <div class="in-progress-stat-label">Holes</div>
+                        </div>
+                    </div>
+                `;
+
+                card.style.display = 'block';
+                newRoundCard.style.display = 'none';
+            } else {
+                card.style.display = 'none';
+                newRoundCard.style.display = 'block';
+            }
+        }
+
+        function resumeRound() {
+            if (state.currentRound) {
+                state.currentHole = state.currentRound.currentHole || 1;
+                showScreen('scorecard');
+                renderScorecard();
+            }
+        }
+
+        // State management
+        function loadState() {
+            const saved = localStorage.getItem('golfTrackerState');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                state.courses = parsed.courses || [];
+                state.savedRounds = parsed.savedRounds || [];
+                state.currentRound = parsed.currentRound || null;
+            }
+
+            // Add default courses if none exist
+            if (state.courses.length === 0) {
+                state.courses = [
+                    {
+                        id: 'lomas-santa-fe',
+                        name: 'Lomas Santa Fe Executive Course',
+                        location: 'Solana Beach, CA',
+                        par: 56,
+                        rating: 53.6,
+                        slope: 110
+                    },
+                    {
+                        id: 'oaks-north',
+                        name: 'Oaks North South Course (9 Holes)',
+                        location: 'San Diego, CA',
+                        par: 30,
+                        rating: 28,
+                        slope: 92
+                    }
+                ];
+                saveState();
+            }
+
+            // Resume in-progress round
+            if (state.currentRound) {
+                state.currentHole = state.currentRound.currentHole || 1;
+                showScreen('scorecard');
+                renderScorecard();
+            }
+        }
+
+        function saveState() {
+            localStorage.setItem('golfTrackerState', JSON.stringify({
+                courses: state.courses,
+                savedRounds: state.savedRounds,
+                currentRound: state.currentRound
+            }));
+        }
+
+        // Screen navigation
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(`screen-${screenId}`).classList.add('active');
+
+            // Update header
+            const titles = {
+                'home': ['Golf Scorecard', 'Track your round'],
+                'setup': ['New Round', 'Configure your round'],
+                'scorecard': [state.currentRound?.courseName || 'Scorecard', state.currentRound?.date || ''],
+                'summary': ['Scorecard', state.currentRound?.courseName || ''],
+                'finish': ['Round Complete', state.currentRound?.courseName || ''],
+                'courses': ['Courses', 'Manage your courses'],
+                'add-course': ['Add Course', 'Enter course details']
+            };
+
+            const [title, subtitle] = titles[screenId] || ['Golf Scorecard', ''];
+            document.getElementById('header-title').textContent = title;
+            document.getElementById('header-subtitle').textContent = subtitle;
+        }
+
+        // Course management
+        function renderCourseSelect() {
+            const select = document.getElementById('course-select');
+            select.innerHTML = '<option value="">Select a course...</option>';
+            state.courses.forEach(course => {
+                const option = document.createElement('option');
+                option.value = course.id;
+                option.textContent = `${course.name} (Par ${course.par})`;
+                select.appendChild(option);
+            });
+        }
+
+        function onCourseSelect() {
+            const courseId = document.getElementById('course-select').value;
+            const course = state.courses.find(c => c.id === courseId);
+
+            if (course) {
+                // Auto-select round type based on par
+                if (course.par <= 36) {
+                    selectRoundType('nine-holes');
+                } else if (course.par <= 62) {
+                    selectRoundType('executive');
+                } else {
+                    selectRoundType('full-18');
+                }
+            }
+        }
+
+        function selectRoundType(type) {
+            document.querySelectorAll('.round-type-btn').forEach(btn => {
+                btn.classList.toggle('selected', btn.dataset.type === type);
+            });
+        }
+
+        function getSelectedRoundType() {
+            const selected = document.querySelector('.round-type-btn.selected');
+            return selected ? selected.dataset.type : 'full-18';
+        }
+
+        function renderCoursesList() {
+            const container = document.getElementById('courses-list');
+
+            if (state.courses.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <p>No courses added yet.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = state.courses.map(course => `
+                <div class="course-item">
+                    <div class="course-item-info">
+                        <div class="course-item-name">${course.name}</div>
+                        <div class="course-item-details">Par ${course.par} | ${course.location}</div>
+                    </div>
+                    <div class="course-item-actions">
+                        <button class="btn-edit" onclick="editCourse('${course.id}')">Edit</button>
+                        <button class="btn-delete" onclick="deleteCourse('${course.id}')">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function saveCourse() {
+            const editId = document.getElementById('edit-course-id').value;
+            const course = {
+                id: editId || Date.now().toString(),
+                name: document.getElementById('course-name').value,
+                location: document.getElementById('course-location').value,
+                par: parseInt(document.getElementById('course-par').value) || 72,
+                rating: parseFloat(document.getElementById('course-rating').value) || null,
+                slope: parseInt(document.getElementById('course-slope').value) || null
+            };
+
+            if (!course.name) {
+                alert('Please enter a course name');
+                return;
+            }
+
+            if (editId) {
+                const index = state.courses.findIndex(c => c.id === editId);
+                if (index >= 0) state.courses[index] = course;
+            } else {
+                state.courses.push(course);
+            }
+
+            saveState();
+            renderCourseSelect();
+            renderCoursesList();
+            clearCourseForm();
+            showScreen('courses');
+        }
+
+        function editCourse(id) {
+            const course = state.courses.find(c => c.id === id);
+            if (!course) return;
+
+            document.getElementById('edit-course-id').value = id;
+            document.getElementById('course-name').value = course.name;
+            document.getElementById('course-location').value = course.location || '';
+            document.getElementById('course-par').value = course.par;
+            document.getElementById('course-rating').value = course.rating || '';
+            document.getElementById('course-slope').value = course.slope || '';
+            document.getElementById('course-form-title').textContent = 'Edit Course';
+
+            showScreen('add-course');
+        }
+
+        function deleteCourse(id) {
+            if (!confirm('Delete this course?')) return;
+            state.courses = state.courses.filter(c => c.id !== id);
+            saveState();
+            renderCourseSelect();
+            renderCoursesList();
+        }
+
+        function clearCourseForm() {
+            document.getElementById('edit-course-id').value = '';
+            document.getElementById('course-name').value = '';
+            document.getElementById('course-location').value = '';
+            document.getElementById('course-par').value = '';
+            document.getElementById('course-rating').value = '';
+            document.getElementById('course-slope').value = '';
+            document.getElementById('course-form-title').textContent = 'Add New Course';
+        }
+
+        // Round management
+        function startRound() {
+            const courseId = document.getElementById('course-select').value;
+            const course = state.courses.find(c => c.id === courseId);
+
+            if (!course) {
+                alert('Please select a course');
+                return;
+            }
+
+            const roundType = getSelectedRoundType();
+            const numHoles = roundType === 'nine-holes' ? 9 : 18;
+            const pars = defaultPars[roundType].slice(0, numHoles);
+
+            // Adjust pars to match course par
+            const totalDefaultPar = pars.reduce((a, b) => a + b, 0);
+            const coursePar = roundType === 'nine-holes' ? Math.round(course.par / 2) : course.par;
+
+            state.currentRound = {
+                id: Date.now().toString(),
+                courseId: course.id,
+                courseName: course.name,
+                courseRating: course.rating,
+                courseSlope: course.slope,
+                roundType: roundType,
+                tees: document.getElementById('tees-input').value || 'White',
+                weather: document.getElementById('weather-input').value || 'Clear',
+                date: new Date().toISOString().split('T')[0],
+                numHoles: numHoles,
+                totalPar: coursePar,
+                currentHole: 1,
+                holes: Array(numHoles).fill(null).map((_, i) => ({
+                    hole: i + 1,
+                    par: pars[i],
+                    strokes: null,
+                    putts: null,
+                    fairway: null,
+                    gir: null
+                }))
+            };
+
+            state.currentHole = 1;
+            saveState();
+            showScreen('scorecard');
+            renderScorecard();
+        }
+
+        function renderScorecard() {
+            if (!state.currentRound) return;
+
+            const round = state.currentRound;
+            const hole = round.holes[state.currentHole - 1];
+
+            // Update hole display
+            document.getElementById('current-hole').textContent = state.currentHole;
+            document.getElementById('current-par').textContent = hole.par;
+
+            // Update navigation buttons
+            document.getElementById('prev-hole-btn').disabled = state.currentHole === 1;
+            document.getElementById('next-hole-btn').disabled = state.currentHole === round.numHoles;
+
+            // Render hole dots
+            const dotsContainer = document.getElementById('hole-dots');
+            dotsContainer.innerHTML = round.holes.map((h, i) => {
+                const classes = ['hole-dot'];
+                if (i + 1 === state.currentHole) classes.push('current');
+                if (h.strokes !== null) classes.push('completed');
+                return `<div class="${classes.join(' ')}" onclick="goToHole(${i + 1})"></div>`;
+            }).join('');
+
+            // Render stroke buttons
+            const strokeContainer = document.getElementById('stroke-buttons');
+            strokeContainer.innerHTML = '';
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'score-btn' + (hole.strokes === i ? ' selected' : '');
+                btn.textContent = i;
+                btn.onclick = () => setStrokes(i);
+                strokeContainer.appendChild(btn);
+            }
+
+            // Render putt buttons
+            const puttContainer = document.getElementById('putt-buttons');
+            puttContainer.innerHTML = '';
+            for (let i = 0; i <= 5; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'score-btn' + (hole.putts === i ? ' selected' : '');
+                btn.textContent = i;
+                btn.onclick = () => setPutts(i);
+                puttContainer.appendChild(btn);
+            }
+
+            // Update fairway buttons
+            document.querySelectorAll('[data-value="hit"], [data-value="left"], [data-value="right"], [data-value="na"]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.value === hole.fairway);
+            });
+
+            // For par 3s, auto-set fairway to N/A
+            const fairwayBtns = document.querySelectorAll('.score-input-section:nth-child(4) .toggle-btn');
+            if (hole.par === 3) {
+                fairwayBtns.forEach(btn => {
+                    btn.style.opacity = btn.dataset.value === 'na' ? '1' : '0.3';
+                });
+                if (hole.fairway === null) {
+                    setFairway('na');
+                }
+            } else {
+                fairwayBtns.forEach(btn => {
+                    btn.style.opacity = btn.dataset.value === 'na' ? '0.5' : '1';
+                });
+            }
+
+            // Update GIR buttons
+            document.querySelectorAll('[data-value="yes"], [data-value="no"]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.value === hole.gir);
+            });
+
+            // Update summary
+            updateScoreSummary();
+        }
+
+        function cancelRound() {
+            if (!confirm('Cancel this round? All scores will be lost.')) return;
+            state.currentRound = null;
+            state.currentHole = 1;
+            saveState();
+            renderInProgressCard();
+            showScreen('home');
+        }
+
+        function updateScoreSummary() {
+            const round = state.currentRound;
+            const completedHoles = round.holes.filter(h => h.strokes !== null);
+
+            const totalScore = completedHoles.reduce((sum, h) => sum + h.strokes, 0);
+            const parForCompleted = completedHoles.reduce((sum, h) => sum + h.par, 0);
+            const vsPar = totalScore - parForCompleted;
+
+            document.getElementById('total-score').textContent = totalScore || '-';
+            document.getElementById('holes-played').textContent = completedHoles.length;
+
+            const vsParEl = document.getElementById('vs-par');
+            if (completedHoles.length === 0) {
+                vsParEl.textContent = 'E';
+                vsParEl.className = 'score-box-value';
+            } else if (vsPar === 0) {
+                vsParEl.textContent = 'E';
+                vsParEl.className = 'score-box-value';
+            } else if (vsPar > 0) {
+                vsParEl.textContent = '+' + vsPar;
+                vsParEl.className = 'score-box-value over';
+            } else {
+                vsParEl.textContent = vsPar;
+                vsParEl.className = 'score-box-value under';
+            }
+        }
+
+        function setStrokes(value) {
+            state.currentRound.holes[state.currentHole - 1].strokes = value;
+            saveState();
+            renderScorecard();
+        }
+
+        function setPutts(value) {
+            state.currentRound.holes[state.currentHole - 1].putts = value;
+            saveState();
+            renderScorecard();
+        }
+
+        function setFairway(value) {
+            state.currentRound.holes[state.currentHole - 1].fairway = value;
+            saveState();
+            renderScorecard();
+        }
+
+        function setGIR(value) {
+            state.currentRound.holes[state.currentHole - 1].gir = value;
+            saveState();
+            renderScorecard();
+        }
+
+        function showParSelector() {
+            const hole = state.currentRound.holes[state.currentHole - 1];
+            document.getElementById('par-selector-hole').textContent = state.currentHole;
+
+            // Highlight current par
+            document.querySelectorAll('.par-option').forEach(btn => {
+                btn.classList.toggle('selected', parseInt(btn.textContent) === hole.par);
+            });
+
+            document.getElementById('par-selector').classList.add('show');
+        }
+
+        function hideParSelector() {
+            document.getElementById('par-selector').classList.remove('show');
+        }
+
+        function setPar(value) {
+            state.currentRound.holes[state.currentHole - 1].par = value;
+
+            // Recalculate total par for the round
+            state.currentRound.totalPar = state.currentRound.holes.reduce((sum, h) => sum + h.par, 0);
+
+            saveState();
+            hideParSelector();
+            renderScorecard();
+        }
+
+        function prevHole() {
+            if (state.currentHole > 1) {
+                state.currentHole--;
+                state.currentRound.currentHole = state.currentHole;
+                saveState();
+                renderScorecard();
+            }
+        }
+
+        function nextHole() {
+            if (state.currentHole < state.currentRound.numHoles) {
+                state.currentHole++;
+                state.currentRound.currentHole = state.currentHole;
+                saveState();
+                renderScorecard();
+            }
+        }
+
+        function goToHole(num) {
+            state.currentHole = num;
+            state.currentRound.currentHole = state.currentHole;
+            saveState();
+            renderScorecard();
+        }
+
+        function showScorecardSummary() {
+            renderScorecardTable();
+            renderRoundStats();
+            showScreen('summary');
+        }
+
+        function renderScorecardTable() {
+            const round = state.currentRound;
+            const table = document.getElementById('scorecard-table');
+
+            let html = `
+                <tr>
+                    <th>Hole</th>
+                    <th>Par</th>
+                    <th>Score</th>
+                    <th>Putts</th>
+                    <th>FW</th>
+                    <th>GIR</th>
+                </tr>
+            `;
+
+            round.holes.forEach((hole, i) => {
+                const scoreClass = hole.strokes !== null ?
+                    (hole.strokes < hole.par ? 'under' : hole.strokes > hole.par ? 'over' : '') : '';
+
+                html += `
+                    <tr>
+                        <td class="hole-col">${i + 1}</td>
+                        <td>${hole.par}</td>
+                        <td class="${scoreClass}">${hole.strokes ?? '-'}</td>
+                        <td>${hole.putts ?? '-'}</td>
+                        <td>${hole.fairway === 'hit' ? '✓' : hole.fairway === 'na' ? '-' : hole.fairway ? '✗' : '-'}</td>
+                        <td>${hole.gir === 'yes' ? '✓' : hole.gir === 'no' ? '✗' : '-'}</td>
+                    </tr>
+                `;
+            });
+
+            // Totals row
+            const stats = calculateStats();
+            html += `
+                <tr style="font-weight: bold; background: var(--green-light); color: white;">
+                    <td>Total</td>
+                    <td>${round.totalPar}</td>
+                    <td>${stats.totalScore || '-'}</td>
+                    <td>${stats.totalPutts || '-'}</td>
+                    <td>${stats.fairwaysHit}/${stats.fairwaysTotal}</td>
+                    <td>${stats.gir}/${stats.girTotal}</td>
+                </tr>
+            `;
+
+            table.innerHTML = html;
+        }
+
+        function calculateStats() {
+            const round = state.currentRound;
+            const completed = round.holes.filter(h => h.strokes !== null);
+
+            const totalScore = completed.reduce((sum, h) => sum + h.strokes, 0);
+            const totalPutts = completed.reduce((sum, h) => sum + (h.putts || 0), 0);
+
+            const fairwayHoles = round.holes.filter(h => h.par > 3);
+            const fairwaysHit = fairwayHoles.filter(h => h.fairway === 'hit').length;
+
+            const girHoles = round.holes.filter(h => h.gir !== null);
+            const gir = round.holes.filter(h => h.gir === 'yes').length;
+
+            return {
+                totalScore,
+                totalPutts,
+                fairwaysHit,
+                fairwaysTotal: fairwayHoles.length,
+                gir,
+                girTotal: round.numHoles,
+                holesPlayed: completed.length,
+                vsPar: totalScore - completed.reduce((sum, h) => sum + h.par, 0)
+            };
+        }
+
+        function renderRoundStats() {
+            const stats = calculateStats();
+            const round = state.currentRound;
+
+            document.getElementById('stat-score').textContent = stats.totalScore || '-';
+
+            const vsParEl = document.getElementById('stat-vs-par');
+            if (stats.holesPlayed === 0) {
+                vsParEl.textContent = '-';
+            } else if (stats.vsPar === 0) {
+                vsParEl.textContent = 'Even';
+            } else if (stats.vsPar > 0) {
+                vsParEl.textContent = '+' + stats.vsPar;
+            } else {
+                vsParEl.textContent = stats.vsPar;
+            }
+
+            document.getElementById('stat-putts').textContent = stats.totalPutts || '-';
+            document.getElementById('stat-fairways').textContent = `${stats.fairwaysHit}/${stats.fairwaysTotal}`;
+            document.getElementById('stat-gir').textContent = `${stats.gir}/${stats.girTotal}`;
+            document.getElementById('stat-holes').textContent = stats.holesPlayed;
+        }
+
+        function finishRound() {
+            const stats = calculateStats();
+
+            // Auto-save the round to savedRounds when finishing
+            const existingIndex = state.savedRounds.findIndex(r => r.id === state.currentRound.id);
+            const roundToSave = {
+                ...state.currentRound,
+                status: 'completed',
+                completedAt: new Date().toISOString(),
+                stats: stats
+            };
+
+            if (existingIndex >= 0) {
+                state.savedRounds[existingIndex] = roundToSave;
+            } else {
+                state.savedRounds.unshift(roundToSave);
+            }
+
+            // Clear current round since it's now saved
+            state.currentRound = null;
+            saveState();
+
+            // Store temporarily for the finish screen display
+            window.finishedRound = roundToSave;
+
+            document.getElementById('final-score').textContent = stats.totalScore;
+
+            const vsParEl = document.getElementById('final-vs-par');
+            if (stats.vsPar === 0) {
+                vsParEl.textContent = 'Even';
+                vsParEl.className = 'stat-value';
+            } else if (stats.vsPar > 0) {
+                vsParEl.textContent = '+' + stats.vsPar;
+                vsParEl.className = 'stat-value over';
+            } else {
+                vsParEl.textContent = stats.vsPar;
+                vsParEl.className = 'stat-value under';
+            }
+
+            generateExport();
+            showScreen('finish');
+        }
+
+        function generateExport() {
+            const round = window.finishedRound || state.currentRound;
+            if (!round) return '';
+            const stats = round.stats || calculateStats();
+            const notes = document.getElementById('round-notes').value;
+
+            const markdown = `---
+type: golf-round
+round_type: ${round.roundType}
+date: ${round.date}
+course: "[[${round.courseName}]]"
+tees: ${round.tees}
+weather: ${round.weather}
+total_score: ${stats.totalScore}
+total_par: ${round.totalPar}
+course_rating: ${round.courseRating || 'null'}
+course_slope: ${round.courseSlope || 'null'}
+total_putts: ${stats.totalPutts}
+fairways_hit: ${stats.fairwaysHit}
+fairways_total: ${stats.fairwaysTotal}
+gir: ${stats.gir}
+gir_total: ${stats.girTotal}
+---
+
+#golf-round
+
+# Round Notes
+
+${notes || ''}
+
+# Hole-by-Hole
+
+| Hole | Par | Score | Putts | Fairway | GIR |
+|------|-----|-------|-------|---------|-----|
+${round.holes.map((h, i) =>
+    `| ${i + 1} | ${h.par} | ${h.strokes ?? '-'} | ${h.putts ?? '-'} | ${h.fairway === 'hit' ? '✓' : h.fairway === 'na' ? '-' : h.fairway ? '✗' : '-'} | ${h.gir === 'yes' ? '✓' : h.gir === 'no' ? '✗' : '-'} |`
+).join('\n')}
+| **Total** | **${round.totalPar}** | **${stats.totalScore}** | **${stats.totalPutts}** | **${stats.fairwaysHit}/${stats.fairwaysTotal}** | **${stats.gir}/${stats.girTotal}** |
+`;
+
+            document.getElementById('export-preview').textContent = markdown;
+            return markdown;
+        }
+
+        function copyToClipboard() {
+            const markdown = generateExport();
+            navigator.clipboard.writeText(markdown).then(() => {
+                alert('Copied to clipboard!');
+            }).catch(err => {
+                console.error('Failed to copy:', err);
+            });
+        }
+
+        function downloadMarkdown() {
+            const markdown = generateExport();
+            const round = window.finishedRound || state.currentRound;
+            if (!round) return;
+
+            const filename = `${round.date} ${round.courseName.replace(/[^a-zA-Z0-9 ]/g, '')}.md`;
+
+            const blob = new Blob([markdown], { type: 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            // Update the saved round with notes and mark as exported
+            if (window.finishedRound) {
+                const index = state.savedRounds.findIndex(r => r.id === window.finishedRound.id);
+                if (index >= 0) {
+                    state.savedRounds[index].notes = document.getElementById('round-notes').value;
+                    state.savedRounds[index].exported = true;
+                    saveState();
+                }
+            }
+
+            renderSavedRounds();
+            renderInProgressCard();
+        }
+
+        // Saved rounds
+        function renderSavedRounds() {
+            const container = document.getElementById('saved-rounds-list');
+
+            if (state.savedRounds.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">&#9971;</div>
+                        <p>No saved rounds yet.<br>Start a new round to begin tracking!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = state.savedRounds.map(round => {
+                const vsPar = round.stats ? round.stats.vsPar : 0;
+                let vsParText = 'E';
+                if (vsPar > 0) vsParText = '+' + vsPar;
+                else if (vsPar < 0) vsParText = String(vsPar);
+
+                return `
+                <div class="saved-round" onclick="viewSavedRound('${round.id}')">
+                    <div class="saved-round-header">
+                        <div>
+                            <div class="saved-round-course">
+                                ${round.courseName}
+                                <span class="round-status ${round.exported ? 'completed' : 'completed'}">${round.exported ? 'Exported' : 'Completed'}</span>
+                            </div>
+                            <div class="saved-round-date">${round.date} | ${round.tees} | ${vsParText}</div>
+                        </div>
+                        <div class="saved-round-score">${round.stats?.totalScore || '-'}</div>
+                    </div>
+                    <button class="saved-round-delete" onclick="event.stopPropagation(); deleteSavedRound('${round.id}')">
+                        Delete
+                    </button>
+                </div>
+            `}).join('');
+        }
+
+        function viewSavedRound(id) {
+            const round = state.savedRounds.find(r => r.id === id);
+            if (!round) return;
+
+            // Store for viewing without affecting currentRound
+            window.finishedRound = round;
+            state.currentHole = 1;
+
+            // Temporarily set for rendering purposes
+            const prevRound = state.currentRound;
+            state.currentRound = round;
+            renderScorecardTable();
+            renderRoundStats();
+            state.currentRound = prevRound;
+
+            showScreen('summary');
+        }
+
+        function deleteSavedRound(id) {
+            if (!confirm('Delete this round?')) return;
+            state.savedRounds = state.savedRounds.filter(r => r.id !== id);
+            saveState();
+            renderSavedRounds();
+        }
+
+        // PWA Install
+        let deferredPrompt;
+
+        function setupInstallPrompt() {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+
+                // Show install prompt after a delay
+                setTimeout(() => {
+                    if (deferredPrompt) {
+                        document.getElementById('install-prompt').classList.add('show');
+                    }
+                }, 3000);
+            });
+        }
+
+        function installApp() {
+            if (!deferredPrompt) return;
+
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then((choiceResult) => {
+                deferredPrompt = null;
+                document.getElementById('install-prompt').classList.remove('show');
+            });
+        }
+
+        function dismissInstall() {
+            document.getElementById('install-prompt').classList.remove('show');
+        }
+
+        // Update export on notes change
+        document.getElementById('round-notes')?.addEventListener('input', generateExport);
+
+        // Register service worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('SW registered'))
+                    .catch(err => console.log('SW registration failed:', err));
+            });
+        }
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
